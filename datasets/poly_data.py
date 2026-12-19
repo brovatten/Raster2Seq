@@ -1,6 +1,5 @@
 import math
 import os
-from enum import Enum
 from pathlib import Path
 
 import numpy as np
@@ -12,21 +11,12 @@ from pycocotools.coco import COCO
 from torch.utils.data import Dataset
 
 from datasets.data_utils import sort_polygons
-from datasets.discrete_tokenizer import DiscreteTokenizer
+from datasets.discrete_tokenizer import DiscreteTokenizer, TokenType
 from datasets.transforms import ResizeAndPad
 from detectron2.data import transforms as T
 from detectron2.data.detection_utils import annotations_to_instances, transform_instance_annotations
 from detectron2.structures import BoxMode
 from util.poly_ops import resort_corners
-
-
-class TokenType(Enum):
-    """0 for <coord>, 1 for <sep>, 2 for <eos>, 3 for <cls>"""
-
-    coord = 0
-    sep = 1
-    eos = 2
-    cls = 3
 
 
 WD_INDEX = {

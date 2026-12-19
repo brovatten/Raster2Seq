@@ -6,14 +6,13 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from datasets.poly_data import TokenType
+from datasets.discrete_tokenizer import TokenType
 from util.misc import NestedTensor, nested_tensor_from_tensor_list
 
 from .backbone import build_backbone
 
 from .deformable_transformer_v2 import build_deforamble_transformer
 from .label_smoothing_loss import label_smoothed_nll_loss
-from .losses import MaskRasterizationLoss
 
 
 def _get_clones(module, N):
@@ -421,7 +420,9 @@ class Raster2Seq(nn.Module):
                 output_cls_list.append(cls_output[:, i : i + 1])
                 output_reg_list.append(reg_output[:, i : i + 1])
             else:
-                decode_token_pos = torch.tensor([i], device=device, dtype=torch.long)
+                # Cache slices read this scalar in every layer. Keep the index on
+                # the host on Metal to avoid synchronizing the GPU for each read.
+                decode_token_pos = torch.tensor([i], device="cpu" if device.type == "mps" else device)
                 hs, _, reg_output, cls_output, enc_cache = self.transformer(
                     srcs,
                     masks,
@@ -642,6 +643,8 @@ class SetCriterion(nn.Module):
         self.per_token_sem_loss = per_token_sem_loss
 
         if "loss_raster" in self.weight_dict:
+            from .losses import MaskRasterizationLoss
+
             self.raster_loss = MaskRasterizationLoss(None)
 
     def _update_ce_coeff(self, loss_ce_coeff):
@@ -831,7 +834,7 @@ def build(args, train=True, tokenizer=None):
     if tokenizer is not None:
         pad_idx = tokenizer.pad
 
-    backbone = build_backbone(args)
+    backbone = build_backbone(args, pretrained=train)
     transformer = build_deforamble_transformer(args, pad_idx=pad_idx)
     model = Raster2Seq(
         backbone,

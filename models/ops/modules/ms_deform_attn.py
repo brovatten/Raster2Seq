@@ -18,7 +18,7 @@ from torch import nn
 import torch.nn.functional as F
 from torch.nn.init import xavier_uniform_, constant_
 
-from ..functions import MSDeformAttnFunction
+from ..functions.ms_deform_attn_func import MSDeformAttnFunction, ms_deform_attn_core_pytorch
 
 
 def _is_power_of_2(n):
@@ -78,7 +78,7 @@ class MSDeformAttn(nn.Module):
 
     def forward(self, query, reference_points, input_flatten, input_spatial_shapes, input_level_start_index, input_padding_mask=None,
                 use_cache=False):
-        """
+        r"""
         :param query                       (N, Length_{query}, C)
         :param reference_points            (N, Length_{query}, n_levels, 2), range in [0, 1], top-left (0,0), bottom-right (1, 1), including padding area
                                         or (N, Length_{query}, n_levels, 4), add additional (w, h) to form reference boxes
@@ -91,7 +91,13 @@ class MSDeformAttn(nn.Module):
         """
         N, Len_q, _ = query.shape
         N, Len_in, _ = input_flatten.shape
-        assert (input_spatial_shapes[:, 0] * input_spatial_shapes[:, 1]).sum() == Len_in
+        if input_flatten.is_cuda:
+            assert (input_spatial_shapes[:, 0] * input_spatial_shapes[:, 1]).sum() == Len_in
+        else:
+            # Spatial sizes stay fixed during cached decoding. Read them once per image.
+            if not use_cache or self.cache is None:
+                self._level_sizes = input_spatial_shapes.tolist()
+            assert sum(h * w for h, w in self._level_sizes) == Len_in
 
         if use_cache and self.cache is not None:
             value = self.cache.get()
@@ -121,7 +127,10 @@ class MSDeformAttn(nn.Module):
         else:
             offset_normalizer = torch.stack([input_spatial_shapes[..., 1], input_spatial_shapes[..., 0]], -1)
             sampling_locations = sampling_offsets / offset_normalizer[None, None, None, :, None, :]
-        output = MSDeformAttnFunction.apply(
-            value, input_spatial_shapes, input_level_start_index, sampling_locations, attention_weights, self.im2col_step)
+        if value.is_cuda:
+            output = MSDeformAttnFunction.apply(
+                value, input_spatial_shapes, input_level_start_index, sampling_locations, attention_weights, self.im2col_step)
+        else:
+            output = ms_deform_attn_core_pytorch(value, self._level_sizes, sampling_locations, attention_weights)
         output = self.output_proj(output)
         return output

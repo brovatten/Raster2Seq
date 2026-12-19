@@ -1,5 +1,14 @@
+from enum import Enum
+
 import numpy as np
 import torch
+
+
+class TokenType(Enum):
+    coord = 0
+    sep = 1
+    eos = 2
+    cls = 3
 
 
 class DiscreteTokenizer(object):

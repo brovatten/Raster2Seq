@@ -20,6 +20,7 @@ s3d_floorplan_eval/montefloor_data
 slurm_scripts*
 
 # outputs
+*.pth
 output
 output*
 wandb

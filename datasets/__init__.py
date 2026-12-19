@@ -1,7 +1,6 @@
-from .poly_data import build as build_poly
-
-
 def build_dataset(image_set, args):
+    from .poly_data import build as build_poly
+
     if args.dataset_name in ["stru3d", "cubicasa", "waffle", "r2g"]:
         print(f"Build {args.dataset_name} {image_set} dataset")
         return build_poly(image_set, args)

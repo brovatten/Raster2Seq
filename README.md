@@ -1,6 +1,31 @@
-<div align="center">
-  <h1>Official PyTorch implementation of "Raster2Seq: Polygon Sequence Generation for Floorplan Reconstruction" <a href="https://arxiv.org/abs/2602.09016"> (SIGGRAPH'26)</a></h1>
-</div>
+# Raster2Seq on CPU and Apple Silicon
+
+This fork of [Cornell-VAILab/Raster2Seq](https://github.com/Cornell-VAILab/Raster2Seq)
+adds single-image inference with the authors' CubiCasa5K weights. It uses
+the PyTorch implementation of deformable attention on CPU and MPS. The
+original CUDA training and evaluation instructions follow below.
+
+## Predict one floor plan
+
+Tested with Python 3.13, PyTorch 2.8 and torchvision 0.23 on Apple Silicon.
+The [pretrained weights](LICENSE-CHECKPOINTS) are for noncommercial use.
+Download the unmodified checkpoint once, then choose `cpu` or `mps`.
+
+```sh
+python -m pip install torch==2.8.0 torchvision==0.23.0 numpy "pillow>=11"
+curl -fL https://huggingface.co/haopt/Raster2Seq/resolve/main/cubicasa5k/checkpoint.pth -o checkpoint.pth
+echo 'f7c0ef9379aa8cf11349da8b2179214e0d495af758383984a2361a1309aab3b7  checkpoint.pth' | shasum -a 256 -c -
+python infer_plan.py plan.png --checkpoint checkpoint.pth --device mps > plan.json
+python -m unittest test_infer_plan
+```
+
+Crop to one apartment first. The output contains the original image width
+and height and a list of labeled shapes in source pixel coordinates with
+the origin at top left. Two points represent an opening. Three or more
+represent a polygon. Check the geometry against the drawing before using
+it for measurements. This command does not estimate physical scale.
+
+## Original project
 
 <div align="center">
   <a href="https://hao-pt.github.io/" target="_blank">Hao&nbsp;Phung</a> &emsp; &emsp;
